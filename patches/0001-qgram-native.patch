@@ -4372,7 +4372,7 @@ new file mode 100644
 index 0000000..5f230a4
 --- /dev/null
 +++ b/Telegram/SourceFiles/intro/intro_qgram.cpp
-@@ -0,0 +1,419 @@
+@@ -0,0 +1,421 @@
 +/*
 +This file is part of QGram Desktop, a fork of Telegram Desktop.
 +*/
@@ -4697,14 +4697,16 @@ index 0000000..5f230a4
 +		const QString &path,
 +		const QJsonObject &payload,
 +		Fn<void(const QJsonObject &)> done) {
-+	const auto url = QUrl(u"https://qgram.fun/api/qgram/auth/"_q + path);
++	const auto url = QUrl(QString::fromLatin1(kApiBase) + path);
 +	auto request = QNetworkRequest(url);
 +	request.setHeader(
 +		QNetworkRequest::ContentTypeHeader,
 +		u"application/json"_q);
++	// Login and signup requests contain one-time codes and credentials. Do not
++	// forward their bodies to a different host if the endpoint redirects.
 +	request.setAttribute(
 +		QNetworkRequest::RedirectPolicyAttribute,
-+		QNetworkRequest::NoLessSafeRedirectPolicy);
++		QNetworkRequest::ManualRedirectPolicy);
 +
 +	_reply = _network.post(
 +		request,
