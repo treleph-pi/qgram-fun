@@ -1,4 +1,4 @@
-QGram Desktop 2.0.0 — native client
+QGram Desktop 2.0.1 — native client
 ===================================
 
 C++/Qt fork of telegramdesktop/tdesktop 7.5.3, patched for the QGram network:

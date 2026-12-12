@@ -10,25 +10,21 @@
 - **Ключ:** QGram MTProto RSA public key
 - **Вход:** e-mail + 6-значный код QGram; токен импортируется через
   `auth.importWebTokenAuthorization` в нативную MTProto-сессию.
-- **Платформы:** Linux x86_64 (Arch pacman / AppImage / tar.gz), Windows x64
-  (сборка через GitHub Actions, MSVC).
+- **Платформы:** Linux x86_64 (Arch pacman / AppImage / tar.gz). Windows x64
+  installer is being rebuilt by GitHub Actions and will be listed after smoke checks.
 
 ## Скачать
 
-Релиз: https://github.com/treleph-pi/qgram-fun/releases/latest
+Актуальные Linux загрузки опубликованы на https://qgram.fun/.
 
 | Платформа | Файл |
 |---|---|
-| Arch Linux x86_64 | `qgram-desktop-2.0.0-1-x86_64.pkg.tar.zst` |
-| Linux AppImage | `QGram-Desktop-2.0.0-linux-x86_64.AppImage` |
-| Linux tar.gz | `QGram-Desktop-2.0.0-linux-x86_64.tar.gz` |
-| Windows x64 (Установщик) | `QGram-Desktop-2.0.0-windows-x64-setup.exe` |
-| Windows x64 (Portable) | `QGram-Desktop-2.0.0-windows-x64.zip` |
+| Linux AppImage | [QGram-Desktop-2.0.1-linux-x86_64.AppImage](https://qgram.fun/downloads/QGram-Desktop-2.0.1-linux-x86_64.AppImage) |
 
 ### Arch Linux
 
 ```bash
-sudo pacman -U qgram-desktop-2.0.0-1-x86_64.pkg.tar.zst
+sudo pacman -U qgram-desktop-2.0.1-1-x86_64.pkg.tar.zst
 qgram-desktop
 ```
 
@@ -38,8 +34,8 @@ qgram-desktop
 ### AppImage / tar.gz
 
 ```bash
-chmod +x QGram-Desktop-2.0.0-linux-x86_64.AppImage
-./QGram-Desktop-2.0.0-linux-x86_64.AppImage
+chmod +x QGram-Desktop-2.0.1-linux-x86_64.AppImage
+./QGram-Desktop-2.0.1-linux-x86_64.AppImage
 ```
 
 В tar.gz: распаковать и запустить `./qgram-desktop`.
@@ -58,7 +54,7 @@ chmod +x QGram-Desktop-2.0.0-linux-x86_64.AppImage
    код → `email/verify-code` (или регистрация через `email/sign-up`) →
    для новой регистрации сначала показывает одноразовые recovery-коды, затем
    `mtproto_ticket` → нативный `auth.importWebTokenAuthorization`.
-4. **Брендинг** — QGram Desktop, свои иконки, заголовок окна, версия 2.0.0.
+4. **Брендинг** — QGram Desktop, свои иконки, заголовок окна, версия 2.0.1.
 5. **Совместимость сборки** — отключён AV1 в tgcalls (в образе нет SVD-AV1),
    `DESKTOP_APP_DISABLE_AUTOUPDATE=ON`.
 
@@ -89,10 +85,10 @@ tdesktop без потери QGram-изменений.
 
 ## Windows
 
-### Установка (Windows 10/11 x86_64)
+### Windows build
 
-- **Установщик:** скачайте `QGram-Desktop-2.0.0-windows-x64-setup.exe` и запустите мастер установки (создаёт ярлыки в меню «Пуск» / на рабочем столе и деинсталлятор, не конфликтует с официальным Telegram Desktop).
-- **Portable:** скачайте `QGram-Desktop-2.0.0-windows-x64.zip`, распакуйте в любую папку и запустите `QGram Desktop.exe`.
+The Windows x64 installer and portable ZIP are not available yet. The workflow is
+being checked at https://github.com/treleph-pi/qgram-fun/actions.
 
 ### Сборка на Windows
 

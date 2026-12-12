@@ -4219,12 +4219,12 @@ index ca72404..c7e4c44 100644
 -            VALUE "FileVersion", "7.5.3.0"
 +            VALUE "CompanyName", "QGram"
 +            VALUE "FileDescription", "QGram Desktop"
-+            VALUE "FileVersion", "2.0.0.0"
++            VALUE "FileVersion", "2.0.1.0"
              VALUE "LegalCopyright", "Copyright (C) 2014-2026"
 -            VALUE "ProductName", "Telegram Desktop"
 -            VALUE "ProductVersion", "7.5.3.0"
 +            VALUE "ProductName", "QGram Desktop"
-+            VALUE "ProductVersion", "2.0.0.0"
++            VALUE "ProductVersion", "2.0.1.0"
          END
      END
      BLOCK "VarFileInfo"
@@ -5192,14 +5192,14 @@ index d548c48..43511f6 100644
 -AppVersionStrMajor 7.5
 -AppVersionStrSmall 7.5.3
 -AppVersionStr      7.5.3
-+AppVersion         2000000
++AppVersion         2000001
 +AppVersionStrMajor 2.0
-+AppVersionStrSmall 2.0.0
-+AppVersionStr      2.0.0
++AppVersionStrSmall 2.0.1
++AppVersionStr      2.0.1
  BetaChannel        0
  AlphaVersion       0
 -AppVersionOriginal 7.5.3
-+AppVersionOriginal 2.0.0
++AppVersionOriginal 2.0.1
 diff --git a/Telegram/cmake/lib_tgcalls.cmake b/Telegram/cmake/lib_tgcalls.cmake
 index 5db4bec..94a4346 100644
 --- a/Telegram/cmake/lib_tgcalls.cmake

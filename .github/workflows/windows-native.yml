@@ -102,22 +102,22 @@ jobs:
           if (Test-Path $d3d) {
             Copy-Item $d3d "dist\modules\x64\d3d\d3dcompiler_47.dll"
           }
-          Compress-Archive -Path "dist\QGram Desktop.exe","dist\LICENSE","dist\README.txt" -DestinationPath "QGram-Desktop-2.0.0-windows-x64.zip" -Force
+          Compress-Archive -Path "dist\QGram Desktop.exe","dist\LICENSE","dist\README.txt" -DestinationPath "QGram-Desktop-2.0.1-windows-x64.zip" -Force
 
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) {
             choco install innosetup -y --no-progress
           }
           $distAbs = (Resolve-Path "dist").Path
-          & $iscc "/DReleasePath=$distAbs" "/DMyBuildTarget=win64" "/DMyAppVersion=2.0.0" "/DMyAppVersionFull=2.0.0" "/DMyOutputBaseFilename=QGram-Desktop-2.0.0-windows-x64-setup" "..\tdesktop\Telegram\build\setup.iss"
+          & $iscc "/DReleasePath=$distAbs" "/DMyBuildTarget=win64" "/DMyAppVersion=2.0.1" "/DMyAppVersionFull=2.0.1" "/DMyOutputBaseFilename=QGram-Desktop-2.0.1-windows-x64-setup" "..\tdesktop\Telegram\build\setup.iss"
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with $LASTEXITCODE" }
-          Copy-Item "dist\QGram-Desktop-2.0.0-windows-x64-setup.exe" "QGram-Desktop-2.0.0-windows-x64-setup.exe"
-          Get-ChildItem QGram-Desktop-2.0.0-windows-x64*
+          Copy-Item "dist\QGram-Desktop-2.0.1-windows-x64-setup.exe" "QGram-Desktop-2.0.1-windows-x64-setup.exe"
+          Get-ChildItem QGram-Desktop-2.0.1-windows-x64*
 
       - uses: actions/upload-artifact@v4
         with:
           name: qgram-desktop-windows-x64
           path: |
-            QGram-Desktop-2.0.0-windows-x64.zip
-            QGram-Desktop-2.0.0-windows-x64-setup.exe
+            QGram-Desktop-2.0.1-windows-x64.zip
+            QGram-Desktop-2.0.1-windows-x64-setup.exe
           if-no-files-found: error

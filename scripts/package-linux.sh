@@ -3,7 +3,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="${VERSION:-2.0.0}"
+VERSION="${VERSION:-2.0.1}"
 BIN="${1:-${BIN:-$ROOT/build/tdesktop/out/Release/Telegram}}"
 OUT="$ROOT/dist/native"
 APPDIR_NAME="QGram-Desktop-${VERSION}-linux-x86_64"

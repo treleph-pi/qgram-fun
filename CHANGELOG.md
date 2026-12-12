@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.1
+
+### Fixed
+- Show signup recovery codes once before importing the native MTProto ticket.
+- Update native client version metadata and Linux download artifacts to 2.0.1.
+
 ## 2.0.0
 
 ### Added
