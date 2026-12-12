@@ -22,7 +22,8 @@
 | Arch Linux x86_64 | `qgram-desktop-2.0.0-1-x86_64.pkg.tar.zst` |
 | Linux AppImage | `QGram-Desktop-2.0.0-linux-x86_64.AppImage` |
 | Linux tar.gz | `QGram-Desktop-2.0.0-linux-x86_64.tar.gz` |
-| Windows x64 | `QGram-Desktop-2.0.0-windows-x64.zip` (см. раздел Windows) |
+| Windows x64 (Установщик) | `QGram-Desktop-2.0.0-windows-x64-setup.exe` |
+| Windows x64 (Portable) | `QGram-Desktop-2.0.0-windows-x64.zip` |
 
 ### Arch Linux
 
@@ -87,10 +88,18 @@ tdesktop без потери QGram-изменений.
 
 ## Windows
 
+### Установка (Windows 10/11 x86_64)
+
+- **Установщик:** скачайте `QGram-Desktop-2.0.0-windows-x64-setup.exe` и запустите мастер установки (создаёт ярлыки в меню «Пуск» / на рабочем столе и деинсталлятор, не конфликтует с официальным Telegram Desktop).
+- **Portable:** скачайте `QGram-Desktop-2.0.0-windows-x64.zip`, распакуйте в любую папку и запустите `QGram Desktop.exe`.
+
+### Сборка на Windows
+
 Windows-сборка выполняется на `windows-latest` в GitHub Actions
 (`.github/workflows/windows-native.yml`): Visual Studio 2022, Python 3.10,
-`Telegram\build\prepare\win.bat`, затем `msbuild`. Готовый `Telegram.exe`
-переименовывается в `QGram Desktop.exe` и упаковывается в zip.
+`Telegram\build\prepare\win.bat` (с `SKIP_DUMPSYMS=1` и кэшированием `../Libraries`),
+`msbuild` и Inno Setup (`setup.iss`). Готовый `Telegram.exe` переименовывается в
+`QGram Desktop.exe`, упаковывается в portable ZIP и компилируется в установщик EXE.
 
 Локально на Windows:
 
