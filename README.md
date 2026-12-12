@@ -56,6 +56,7 @@ chmod +x QGram-Desktop-2.0.0-linux-x86_64.AppImage
 3. **QGram login** — новый экран `intro/intro_qgram.cpp`:
    e-mail → `POST https://qgram.fun/api/qgram/auth/email/send-code` →
    код → `email/verify-code` (или регистрация через `email/sign-up`) →
+   для новой регистрации сначала показывает одноразовые recovery-коды, затем
    `mtproto_ticket` → нативный `auth.importWebTokenAuthorization`.
 4. **Брендинг** — QGram Desktop, свои иконки, заголовок окна, версия 2.0.0.
 5. **Совместимость сборки** — отключён AV1 в tgcalls (в образе нет SVD-AV1),

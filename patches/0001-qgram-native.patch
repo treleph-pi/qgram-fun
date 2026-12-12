@@ -4369,10 +4369,10 @@ index 8407e3a..00edbc4 100644
  constexpr auto AppBetaVersion = false;
 diff --git a/Telegram/SourceFiles/intro/intro_qgram.cpp b/Telegram/SourceFiles/intro/intro_qgram.cpp
 new file mode 100644
-index 0000000..5f230a4
+index 0000000..90b6a2a
 --- /dev/null
 +++ b/Telegram/SourceFiles/intro/intro_qgram.cpp
-@@ -0,0 +1,421 @@
+@@ -0,0 +1,442 @@
 +/*
 +This file is part of QGram Desktop, a fork of Telegram Desktop.
 +*/
@@ -4391,9 +4391,12 @@ index 0000000..5f230a4
 +#include "ui/widgets/fields/input_field.h"
 +
 +#include <QtCore/QJsonDocument>
++#include <QtCore/QJsonArray>
 +#include <QtCore/QRegularExpression>
++#include <QtCore/QStringList>
 +#include <QtNetwork/QNetworkReply>
 +#include <QtNetwork/QNetworkRequest>
++#include <QtWidgets/QMessageBox>
 +
 +namespace Intro {
 +namespace details {
@@ -4636,6 +4639,24 @@ index 0000000..5f230a4
 +				showFormError(u"The server did not return an MTProto ticket."_q);
 +				return;
 +			}
++			QStringList recoveryCodes;
++			for (const auto &value : result.value(u"recovery_codes"_q).toArray()) {
++				if (value.isString() && !value.toString().isEmpty()) {
++					recoveryCodes.push_back(value.toString());
++				}
++			}
++			if (!recoveryCodes.isEmpty()) {
++				QMessageBox dialog(
++					QMessageBox::Information,
++					u"Save your QGram recovery codes"_q,
++					u"If you enable two-step verification, these one-time codes can replace your authenticator code. Save them somewhere private.\n\n"_q
++						+ recoveryCodes.join(u"\n"_q),
++					QMessageBox::Ok,
++					this);
++				dialog.setTextInteractionFlags(
++					Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
++				dialog.exec();
++			}
 +			requestTicket(ticket);
 +		});
 +}
@@ -4794,6 +4815,7 @@ index 0000000..5f230a4
 +
 +} // namespace details
 +} // namespace Intro
+
 diff --git a/Telegram/SourceFiles/intro/intro_qgram.h b/Telegram/SourceFiles/intro/intro_qgram.h
 new file mode 100644
 index 0000000..6efde88
