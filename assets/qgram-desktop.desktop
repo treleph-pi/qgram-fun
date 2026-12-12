@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=QGram Desktop
+GenericName=Instant Messenger
+Comment=Native QGram messenger (Telegram Desktop fork)
+Exec=qgram-desktop %U
+TryExec=qgram-desktop
+Icon=qgram-desktop
+Terminal=false
+Categories=Network;InstantMessaging;Chat;
+Keywords=qgram;chat;messaging;im;telegram;
+StartupWMClass=QGramDesktop
+MimeType=x-scheme-handler/qgram;
+StartupNotify=true

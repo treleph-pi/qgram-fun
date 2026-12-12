@@ -1,0 +1,29 @@
+FROM ghcr.io/telegramdesktop/tdesktop/centos_env:latest
+USER root
+
+WORKDIR /usr/src/qgram-deps
+RUN git clone --depth 1 --branch v3.21.12 https://github.com/protocolbuffers/protobuf.git \
+ && cd protobuf \
+ && cmake -B build . \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX=/usr/local \
+      -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+      -Dprotobuf_BUILD_TESTS=OFF \
+      -Dprotobuf_BUILD_SHARED_LIBS=OFF \
+ && cmake --build build -j"$(nproc)" \
+ && cmake --install build \
+ && cd .. && rm -rf protobuf
+
+RUN git clone --depth 1 --branch v3.2.4 https://github.com/ada-url/ada.git \
+ && cd ada \
+ && cmake -B build . \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_INSTALL_PREFIX=/usr/local \
+      -DADA_TESTING=OFF \
+      -DADA_TOOLS=OFF \
+      -DADA_INCLUDE_URL_PATTERN=OFF \
+ && cmake --build build -j"$(nproc)" \
+ && cmake --install build \
+ && cd .. && rm -rf ada
+
+RUN ldconfig && protoc --version && find /usr/local -iname 'ada*config.cmake' | head -1

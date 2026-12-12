@@ -1,0 +1,70 @@
+name: Windows native build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows x64 (MSVC)
+    runs-on: windows-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Clone tdesktop 7.5.3
+        shell: cmd
+        run: |
+          git clone --recursive https://github.com/telegramdesktop/tdesktop.git ..\tdesktop
+          git -C ..\tdesktop checkout 2ace1e894515be4cf8c9e9c69347346404effe42
+          git -C ..\tdesktop submodule update --init --recursive
+
+      - name: Apply QGram patch
+        shell: cmd
+        run: git -C ..\tdesktop apply "%GITHUB_WORKSPACE%\patches\0001-qgram-native.patch"
+
+      - name: Prepare third-party libraries
+        shell: cmd
+        working-directory: ..\tdesktop
+        run: Telegram\build\prepare\win.bat
+
+      - name: Configure
+        shell: cmd
+        working-directory: ..\tdesktop\Telegram
+        env:
+          QGRAM_API_ID: ${{ secrets.QGRAM_API_ID }}
+          QGRAM_API_HASH: ${{ secrets.QGRAM_API_HASH }}
+        run: configure.bat x64 -D TDESKTOP_API_ID=%QGRAM_API_ID% -D TDESKTOP_API_HASH=%QGRAM_API_HASH%
+
+      - name: Build Release
+        shell: cmd
+        working-directory: ..\tdesktop
+        run: msbuild out\Telegram.sln /m /p:Configuration=Release /p:Platform=x64
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "..\tdesktop\out\Release\Telegram.exe" "dist\QGram Desktop.exe"
+          Copy-Item "LICENSE" "dist\LICENSE"
+          Copy-Item "assets\README-native.txt" "dist\README.txt"
+          Compress-Archive -Path "dist\*" -DestinationPath "QGram-Desktop-2.0.0-windows-x64.zip" -Force
+          Get-ChildItem dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qgram-desktop-windows-x64
+          path: QGram-Desktop-2.0.0-windows-x64.zip
+          if-no-files-found: error
