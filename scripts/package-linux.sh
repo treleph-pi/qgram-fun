@@ -27,23 +27,31 @@ rm -rf "$OUT"
 mkdir -p "$OUT/$APPDIR_NAME"
 
 echo "==> staging portable directory"
+mkdir -p "$WORK/compat"
 cp "$BIN" "$WORK/qgram-desktop.bin"
 strip --strip-unneeded "$WORK/qgram-desktop.bin"
-cp "$ROOT/packaging/libselinux.so.1" "$WORK/libselinux.so.1"
+cp "$ROOT/packaging/libselinux.so.1" "$WORK/compat/libselinux.so.1"
 cp "$ROOT/assets/qgram-256.png" "$WORK/qgram-desktop.png"
 cp "$ROOT/assets/qgram-desktop.desktop" "$WORK/qgram-desktop.desktop"
 
 cat > "$WORK/qgram-desktop" <<'EOF'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
-export LD_LIBRARY_PATH="$HERE${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+if [ ! -e /lib/x86_64-linux-gnu/libselinux.so.1 ] && \
+   [ ! -e /usr/lib/x86_64-linux-gnu/libselinux.so.1 ] && \
+   [ ! -e /usr/lib/libselinux.so.1 ] && \
+   [ ! -e /lib64/libselinux.so.1 ]; then
+  export LD_LIBRARY_PATH="$HERE/compat${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
 exec "$HERE/qgram-desktop.bin" "$@"
 EOF
 chmod 755 "$WORK/qgram-desktop"
-chmod 644 "$WORK/libselinux.so.1" "$WORK/qgram-desktop.png" "$WORK/qgram-desktop.desktop"
+chmod 644 "$WORK/compat/libselinux.so.1" "$WORK/qgram-desktop.png" "$WORK/qgram-desktop.desktop"
 
-cp "$WORK/qgram-desktop" "$WORK/qgram-desktop.bin" "$WORK/libselinux.so.1" \
+mkdir -p "$OUT/$APPDIR_NAME/compat"
+cp "$WORK/qgram-desktop" "$WORK/qgram-desktop.bin" \
    "$WORK/qgram-desktop.png" "$WORK/qgram-desktop.desktop" "$OUT/$APPDIR_NAME/"
+cp "$WORK/compat/libselinux.so.1" "$OUT/$APPDIR_NAME/compat/libselinux.so.1"
 cp "$ROOT/assets/README-native.txt" "$OUT/$APPDIR_NAME/README.txt" 2>/dev/null || true
 cp "$ROOT/LICENSE" "$OUT/$APPDIR_NAME/LICENSE"
 
@@ -52,12 +60,13 @@ tar -C "$OUT" -czf "$OUT/$APPDIR_NAME.tar.gz" "$APPDIR_NAME"
 
 echo "==> pacman package"
 STAGE="$WORK/pkg"
-mkdir -p "$STAGE/opt/qgram-desktop" \
+mkdir -p "$STAGE/opt/qgram-desktop/compat" \
   "$STAGE/usr/share/applications" \
   "$STAGE/usr/share/icons/hicolor/256x256/apps" \
   "$STAGE/usr/bin" \
   "$STAGE/usr/share/doc/qgram-desktop"
-cp "$WORK/qgram-desktop" "$WORK/qgram-desktop.bin" "$WORK/libselinux.so.1" "$STAGE/opt/qgram-desktop/"
+cp "$WORK/qgram-desktop" "$WORK/qgram-desktop.bin" "$STAGE/opt/qgram-desktop/"
+cp "$WORK/compat/libselinux.so.1" "$STAGE/opt/qgram-desktop/compat/libselinux.so.1"
 cp "$WORK/qgram-desktop.png" "$STAGE/usr/share/icons/hicolor/256x256/apps/qgram-desktop.png"
 sed 's#^Exec=.*#Exec=/opt/qgram-desktop/qgram-desktop %U#; s#^TryExec=.*#TryExec=/opt/qgram-desktop/qgram-desktop#' \
   "$WORK/qgram-desktop.desktop" > "$STAGE/usr/share/applications/qgram-desktop.desktop"
@@ -135,8 +144,9 @@ chmod 644 "$STAGE/.PKGINFO" "$STAGE/.INSTALL"
 
 echo "==> AppImage"
 APP="$WORK/AppDir"
-mkdir -p "$APP/usr/share/applications" "$APP/usr/share/icons/hicolor/256x256/apps"
-cp "$WORK/qgram-desktop.bin" "$WORK/libselinux.so.1" "$WORK/qgram-desktop.png" "$APP/"
+mkdir -p "$APP/compat" "$APP/usr/share/applications" "$APP/usr/share/icons/hicolor/256x256/apps"
+cp "$WORK/qgram-desktop.bin" "$WORK/qgram-desktop.png" "$APP/"
+cp "$WORK/compat/libselinux.so.1" "$APP/compat/libselinux.so.1"
 cp "$WORK/qgram-desktop.png" "$APP/usr/share/icons/hicolor/256x256/apps/qgram-desktop.png"
 sed 's#^Exec=.*#Exec=AppRun %U#; s#^TryExec=.*#TryExec=AppRun#' \
   "$WORK/qgram-desktop.desktop" > "$APP/qgram-desktop.desktop"
@@ -144,7 +154,12 @@ cp "$APP/qgram-desktop.desktop" "$APP/usr/share/applications/qgram-desktop.deskt
 cat > "$APP/AppRun" <<'EOF'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
-export LD_LIBRARY_PATH="$HERE${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+if [ ! -e /lib/x86_64-linux-gnu/libselinux.so.1 ] && \
+   [ ! -e /usr/lib/x86_64-linux-gnu/libselinux.so.1 ] && \
+   [ ! -e /usr/lib/libselinux.so.1 ] && \
+   [ ! -e /lib64/libselinux.so.1 ]; then
+  export LD_LIBRARY_PATH="$HERE/compat${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
 exec "$HERE/qgram-desktop.bin" "$@"
 EOF
 chmod 755 "$APP/AppRun"

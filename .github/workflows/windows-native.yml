@@ -41,6 +41,12 @@ jobs:
         shell: cmd
         run: git -C ..\tdesktop apply "%GITHUB_WORKSPACE%\patches\0001-qgram-native.patch"
 
+      - name: Cache third-party libraries
+        uses: actions/cache@v4
+        with:
+          path: ../Libraries
+          key: win64-libs-2ace1e89-v1
+
       - name: Prepare third-party libraries
         shell: cmd
         working-directory: ..\tdesktop
@@ -61,18 +67,47 @@ jobs:
         working-directory: ..\tdesktop
         run: msbuild out\Telegram.sln /m /p:Configuration=Release /p:Platform=x64
 
-      - name: Package
+      - name: Smoke test Windows executable
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $exe = "..\tdesktop\out\Release\Telegram.exe"
+          if (-not (Test-Path $exe)) { throw "Telegram.exe not found" }
+          $vi = (Get-Item $exe).VersionInfo
+          Write-Host "ProductName=$($vi.ProductName) FileVersion=$($vi.FileVersion)"
+          $p = Start-Process -FilePath $exe -ArgumentList "-workdir", "$env:TEMP\qgram-smoke" -PassThru
+          Start-Sleep -Seconds 5
+          if ($p.HasExited) {
+            throw "Executable exited prematurely with code $($p.ExitCode)"
+          }
+          Stop-Process -Id $p.Id -Force
+
+      - name: Package Portable ZIP and Installer EXE
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist\modules\x64\d3d | Out-Null
           Copy-Item "..\tdesktop\out\Release\Telegram.exe" "dist\QGram Desktop.exe"
           Copy-Item "LICENSE" "dist\LICENSE"
           Copy-Item "assets\README-native.txt" "dist\README.txt"
-          Compress-Archive -Path "dist\*" -DestinationPath "QGram-Desktop-2.0.0-windows-x64.zip" -Force
-          Get-ChildItem dist
+          $d3d = "..\tdesktop\out\Release\modules\x64\d3d\d3dcompiler_47.dll"
+          if (Test-Path $d3d) {
+            Copy-Item $d3d "dist\modules\x64\d3d\d3dcompiler_47.dll"
+          }
+          Compress-Archive -Path "dist\QGram Desktop.exe","dist\LICENSE","dist\README.txt" -DestinationPath "QGram-Desktop-2.0.0-windows-x64.zip" -Force
+
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          $distAbs = (Resolve-Path "dist").Path
+          & $iscc "/DReleasePath=$distAbs" "/DMyBuildTarget=win64" "/DMyAppVersion=2.0.0" "/DMyAppVersionFull=2.0.0" "/DMyOutputBaseFilename=QGram-Desktop-2.0.0-windows-x64-setup" "..\tdesktop\Telegram\build\setup.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with $LASTEXITCODE" }
+          Copy-Item "dist\QGram-Desktop-2.0.0-windows-x64-setup.exe" "QGram-Desktop-2.0.0-windows-x64-setup.exe"
+          Get-ChildItem QGram-Desktop-2.0.0-windows-x64*
 
       - uses: actions/upload-artifact@v4
         with:
           name: qgram-desktop-windows-x64
-          path: QGram-Desktop-2.0.0-windows-x64.zip
+          path: |
+            QGram-Desktop-2.0.0-windows-x64.zip
+            QGram-Desktop-2.0.0-windows-x64-setup.exe
           if-no-files-found: error
