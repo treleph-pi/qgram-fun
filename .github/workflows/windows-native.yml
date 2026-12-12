@@ -1,6 +1,16 @@
 name: Windows native build
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/windows-native.yml'
+      - 'patches/**'
+      - 'scripts/**'
+      - 'assets/**'
+      - 'packaging/**'
+      - 'LICENSE'
   workflow_dispatch:
 
 permissions:
@@ -65,7 +75,7 @@ jobs:
       - name: Build Release
         shell: cmd
         working-directory: ..\tdesktop
-        run: msbuild out\Telegram.sln /m /p:Configuration=Release /p:Platform=x64
+        run: cmake --build out --config Release --parallel 2
 
       - name: Smoke test Windows executable
         shell: pwsh
