@@ -20,10 +20,13 @@
 | Платформа | Файл |
 |---|---|
 | Linux AppImage | [QGram-Desktop-2.0.1-linux-x86_64.AppImage](https://qgram.fun/downloads/QGram-Desktop-2.0.1-linux-x86_64.AppImage) |
+| Linux tar.gz | [QGram-Desktop-2.0.1-linux-x86_64.tar.gz](https://qgram.fun/downloads/QGram-Desktop-2.0.1-linux-x86_64.tar.gz) |
+| Arch Linux | [qgram-desktop-2.0.1-1-x86_64.pkg.tar.zst](https://qgram.fun/downloads/qgram-desktop-2.0.1-1-x86_64.pkg.tar.zst) |
 
 ### Arch Linux
 
 ```bash
+curl -LO https://qgram.fun/downloads/qgram-desktop-2.0.1-1-x86_64.pkg.tar.zst
 sudo pacman -U qgram-desktop-2.0.1-1-x86_64.pkg.tar.zst
 qgram-desktop
 ```
@@ -38,7 +41,7 @@ chmod +x QGram-Desktop-2.0.1-linux-x86_64.AppImage
 ./QGram-Desktop-2.0.1-linux-x86_64.AppImage
 ```
 
-В tar.gz: распаковать и запустить `./qgram-desktop`.
+В tar.gz: `curl -LO https://qgram.fun/downloads/QGram-Desktop-2.0.1-linux-x86_64.tar.gz`, распаковать архив и запустить `./qgram-desktop`.
 
 ## Что изменено относительно Telegram Desktop
 
