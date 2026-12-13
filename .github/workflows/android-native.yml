@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: qgram-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   android:
     name: Android debug APK (emulator smoke)
@@ -38,9 +42,10 @@ jobs:
 
       - name: Checkout pinned upstream
         run: |
-          git clone --no-checkout https://github.com/DrKLO/Telegram.git upstream
-          git -C upstream checkout "$(cat "$GITHUB_WORKSPACE/android-client/UPSTREAM_COMMIT")"
-          git -C upstream submodule update --init --recursive
+          git clone --filter=blob:none --no-checkout https://github.com/DrKLO/Telegram.git upstream
+          git -C upstream fetch --depth=1 origin "$(cat "$GITHUB_WORKSPACE/android-client/UPSTREAM_COMMIT")"
+          git -C upstream checkout --detach FETCH_HEAD
+          git -C upstream submodule update --init --recursive --depth=1
 
       - name: Apply QGram patch
         run: gzip -dc "$GITHUB_WORKSPACE/android-client/patches/qgram.patch.gz" | git -C upstream apply -
