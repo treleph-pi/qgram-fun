@@ -72,7 +72,7 @@ jobs:
       - name: Build simulator app
         run: |
           xcodebuild \
-            -project upstream/Telegram.xcodeproj \
+            -project upstream/Telegram/Telegram.xcodeproj \
             -scheme Telegram \
             -configuration Debug \
             -sdk iphonesimulator \
