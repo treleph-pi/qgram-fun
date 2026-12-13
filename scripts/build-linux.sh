@@ -27,12 +27,14 @@ if [ ! -d "$TD_SRC/Telegram" ]; then
   git -C "$TD_SRC" submodule update --init --recursive --depth 1
 fi
 
-if git -C "$TD_SRC" apply --reverse --check "$ROOT/patches/0001-qgram-native.patch" 2>/dev/null; then
-  echo "==> QGram patch already applied"
-else
-  echo "==> applying QGram patch"
-  git -C "$TD_SRC" apply "$ROOT/patches/0001-qgram-native.patch"
-fi
+for PATCH in 0001-qgram-native.patch 0002-qgram-email-totp.patch; do
+  if git -C "$TD_SRC" apply --reverse --check "$ROOT/patches/$PATCH" 2>/dev/null; then
+    echo "==> $PATCH already applied"
+  else
+    echo "==> applying $PATCH"
+    git -C "$TD_SRC" apply "$ROOT/patches/$PATCH"
+  fi
+done
 
 echo "==> building build environment (ada/protobuf + official tg_owt/Qt)"
 docker build -f "$ROOT/Dockerfile.qgram-env" -t "$IMAGE" "$ROOT"

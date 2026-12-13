@@ -1,0 +1,205 @@
+--- a/Telegram/SourceFiles/intro/intro_qgram.h
++++ b/Telegram/SourceFiles/intro/intro_qgram.h
+@@ -50,6 +50,7 @@
+ 	enum class State {
+ 		Email,
+ 		Code,
++		Totp,
+ 		Signup,
+ 	};
+ 
+@@ -61,6 +62,7 @@
+ 
+ 	void sendCode();
+ 	void verifyCode();
++	void verifyTotp();
+ 	void signUp();
+ 	void requestTicket(const QString &ticket);
+ 	void importFail(const MTP::Error &error);
+@@ -79,6 +81,7 @@
+ 
+ 	object_ptr<Ui::InputField> _email;
+ 	object_ptr<Ui::InputField> _code;
++	object_ptr<Ui::InputField> _totp;
+ 	object_ptr<Ui::InputField> _first;
+ 	object_ptr<Ui::InputField> _last;
+ 	object_ptr<Ui::LinkButton> _resend;
+@@ -90,6 +93,7 @@
+ 	State _state = State::Email;
+ 	QString _emailValue;
+ 	QString _codeHash;
++	QString _twoFactorToken;
+ 	QString _signupToken;
+ 	mtpRequestId _importRequest = 0;
+ 	bool _busy = false;
+--- a/Telegram/SourceFiles/intro/intro_qgram.cpp
++++ b/Telegram/SourceFiles/intro/intro_qgram.cpp
+@@ -35,6 +35,10 @@
+ 		return u"Invalid code. Check your e-mail and try again."_q;
+ 	} else if (detail == u"PHONE_CODE_EXPIRED"_q) {
+ 		return u"The code has expired. Request a new one."_q;
++	} else if (detail == u"TOTP_INVALID"_q) {
++		return u"That code is invalid or already used. Try again."_q;
++	} else if (detail == u"EMAIL_TOTP_CHALLENGE_EXPIRED"_q) {
++		return u"The verification session expired. Start signing in again."_q;
+ 	} else if (detail == u"PHONE_NUMBER_BANNED"_q) {
+ 		return u"This account is suspended."_q;
+ 	} else if (detail == u"AUTH_TOKEN_INVALID"_q
+@@ -55,11 +59,13 @@
+ : Step(parent, account, data)
+ , _email(this, st::introName, rpl::single(u"E-mail"_q))
+ , _code(this, st::introName, rpl::single(u"6-digit code"_q))
++, _totp(this, st::introName, rpl::single(u"Authenticator or recovery code"_q))
+ , _first(this, st::introName, rpl::single(u"First name"_q))
+ , _last(this, st::introName, rpl::single(u"Last name"_q))
+ , _resend(this, u"Resend code"_q, st::introLink) {
+ 	_email->setMaxLength(254);
+ 	_code->setMaxLength(kCodeLength);
++	_totp->setMaxLength(64);
+ 	_first->setMaxLength(64);
+ 	_last->setMaxLength(64);
+ 	setErrorCentered(true);
+@@ -72,6 +78,10 @@
+ 	) | rpl::on_next([=](Qt::KeyboardModifiers) {
+ 		submit();
+ 	}, _code->lifetime());
++	_totp->submits(
++	) | rpl::on_next([=](Qt::KeyboardModifiers) {
++		submit();
++	}, _totp->lifetime());
+ 	_first->submits(
+ 	) | rpl::on_next([=](Qt::KeyboardModifiers) {
+ 		submit();
+@@ -85,6 +95,8 @@
+ 	) | rpl::on_next([=] { hideError(); }, _email->lifetime());
+ 	_code->changes(
+ 	) | rpl::on_next([=] { hideError(); }, _code->lifetime());
++	_totp->changes(
++	) | rpl::on_next([=] { hideError(); }, _totp->lifetime());
+ 	_first->changes(
+ 	) | rpl::on_next([=] { hideError(); }, _first->lifetime());
+ 	_last->changes(
+@@ -117,6 +129,7 @@
+ 	switch (_state) {
+ 	case State::Email: _nextText = u"Continue"_q; break;
+ 	case State::Code: _nextText = u"Sign in"_q; break;
++	case State::Totp: _nextText = u"Verify"_q; break;
+ 	case State::Signup: _nextText = u"Create account"_q; break;
+ 	}
+ }
+@@ -125,6 +138,7 @@
+ 	_busy = busy;
+ 	_email->setEnabled(!busy);
+ 	_code->setEnabled(!busy);
++	_totp->setEnabled(!busy);
+ 	_first->setEnabled(!busy);
+ 	_last->setEnabled(!busy);
+ 	_resend->setVisible(_state == State::Code && !busy);
+@@ -141,11 +155,13 @@
+ 	_busy = false;
+ 	_email->setEnabled(true);
+ 	_code->setEnabled(true);
++	_totp->setEnabled(true);
+ 	_first->setEnabled(true);
+ 	_last->setEnabled(true);
+ 
+ 	_email->setVisible(state == State::Email);
+ 	_code->setVisible(state == State::Code);
++	_totp->setVisible(state == State::Totp);
+ 	_first->setVisible(state == State::Signup);
+ 	_last->setVisible(state == State::Signup);
+ 	_resend->setVisible(state == State::Code);
+@@ -158,6 +174,10 @@
+ 		setTitleText(rpl::single(u"Enter the code"_q));
+ 		setDescriptionText(rpl::single(
+ 			u"Code sent to "_q + _emailValue + u"."_q));
++	} else if (state == State::Totp) {
++		setTitleText(rpl::single(u"Two-step verification"_q));
++		setDescriptionText(rpl::single(
++			u"Enter your authenticator code or an unused recovery code."_q));
+ 	} else {
+ 		setTitleText(rpl::single(u"Create your account"_q));
+ 		setDescriptionText(rpl::single(
+@@ -174,6 +194,7 @@
+ 	switch (_state) {
+ 	case State::Email: sendCode(); break;
+ 	case State::Code: verifyCode(); break;
++	case State::Totp: verifyTotp(); break;
+ 	case State::Signup: signUp(); break;
+ 	}
+ }
+@@ -231,6 +252,18 @@
+ 				_first->setFocusFast();
+ 				return;
+ 			}
++			if (result.value(u"needs_two_factor"_q).toBool()) {
++				_twoFactorToken = result.value(u"two_factor_token"_q).toString();
++				if (_twoFactorToken.isEmpty()) {
++					setBusy(false);
++					showFormError(u"The server did not return a two-step verification challenge."_q);
++					return;
++				}
++				_totp->setText(QString());
++				setState(State::Totp);
++				_totp->setFocusFast();
++				return;
++			}
+ 			const auto ticket = result.value(u"mtproto_ticket"_q).toString();
+ 			if (ticket.isEmpty()) {
+ 				setBusy(false);
+@@ -241,6 +274,30 @@
+ 		});
+ }
+ 
++void QGramWidget::verifyTotp() {
++	const auto code = fieldText(*_totp);
++	if (code.isEmpty()) {
++		showFormError(u"Enter your authenticator code or an unused recovery code."_q);
++		return;
++	}
++	const auto totp = QRegularExpression("^[0-9]{6}$").match(code).hasMatch();
++	QJsonObject payload{
++		{ u"two_factor_token"_q, _twoFactorToken },
++	};
++	payload.insert(totp ? u"totp_code"_q : u"recovery_code"_q, code);
++	setBusy(true);
++	postJson(u"email/verify-totp"_q, payload, [=](const QJsonObject &result) {
++		const auto ticket = result.value(u"mtproto_ticket"_q).toString();
++		if (ticket.isEmpty()) {
++			setBusy(false);
++			showFormError(u"The server did not return an MTProto ticket."_q);
++			return;
++		}
++		_twoFactorToken.clear();
++		requestTicket(ticket);
++	});
++}
++
+ void QGramWidget::signUp() {
+ 	const auto firstName = fieldText(*_first);
+ 	if (firstName.isEmpty()) {
+@@ -389,6 +446,7 @@
+ 	const auto left = contentLeft();
+ 	const auto top = contentTop() + st::introStepFieldTop;
+ 	_email->moveToLeft(left, top);
++	_totp->moveToLeft(left, top);
+ 	_code->moveToLeft(left, top);
+ 	_first->moveToLeft(left, top);
+ 	_last->moveToLeft(
+@@ -409,6 +467,8 @@
+ 		_email->setFocusFast();
+ 	} else if (_state == State::Code) {
+ 		_code->setFocusFast();
++	} else if (_state == State::Totp) {
++		_totp->setFocusFast();
+ 	} else {
+ 		_first->setFocusFast();
+ 	}
+@@ -432,6 +492,7 @@
+ 		api().request(base::take(_importRequest)).cancel();
+ 	}
+ 	_busy = false;
++	_twoFactorToken.clear();
+ }
+ 
+ rpl::producer<QString> QGramWidget::nextButtonText() const {

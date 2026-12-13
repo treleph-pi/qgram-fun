@@ -110,6 +110,7 @@ git clone https://github.com/telegramdesktop/tdesktop.git ..\tdesktop
 git -C ..\tdesktop checkout 2ace1e894515be4cf8c9e9c69347346404effe42
 git -C ..\tdesktop submodule update --init --recursive
 git -C ..\tdesktop apply ..\patches\0001-qgram-native.patch
+git -C ..\tdesktop apply ..\patches\0002-qgram-email-totp.patch
 cd ..\tdesktop
 Telegram\build\prepare\win.bat
 cd Telegram
