@@ -83,7 +83,16 @@ jobs:
 
       - name: Boot, launch and verify QGram login screen
         run: |
-          APP="$RUNNER_TEMP/qgram-ios-derived/Build/Products/Debug-iphonesimulator/Telegram.app"
+          PRODUCTS="$RUNNER_TEMP/qgram-ios-derived/Build/Products/Debug-iphonesimulator"
+          BUILT_APP="$(find "$PRODUCTS" -type d -name Telegram.app -print -quit)"
+          if [[ -z "$BUILT_APP" ]]; then
+            echo "Telegram.app was not found under $PRODUCTS"
+            find "$PRODUCTS" -maxdepth 6 -type d -print
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/qgram-ios-artifacts"
+          ditto "$BUILT_APP" "$RUNNER_TEMP/qgram-ios-artifacts/Telegram.app"
+          APP="$RUNNER_TEMP/qgram-ios-artifacts/Telegram.app"
           SIMULATOR_ID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for group in d.values() for x in group if x["name"].startswith("iPhone")))')"
           xcrun simctl boot "$SIMULATOR_ID"
           xcrun simctl bootstatus "$SIMULATOR_ID" -b
@@ -94,10 +103,11 @@ jobs:
           swift ios-client/scripts/verify-login-screen.swift "$RUNNER_TEMP/qgram-ios-login.png"
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: qgram-ios-simulator-${{ github.sha }}
           path: |
-            ${{ runner.temp }}/qgram-ios-derived/Build/Products/Debug-iphonesimulator/Telegram.app
+            ${{ runner.temp }}/qgram-ios-artifacts/Telegram.app
             ${{ runner.temp }}/qgram-ios-login.png
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
