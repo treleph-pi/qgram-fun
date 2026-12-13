@@ -1,0 +1,69 @@
+name: Android native build
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/android-native.yml'
+      - 'android-client/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android debug APK (emulator smoke)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK and NDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Checkout pinned upstream
+        run: |
+          git clone --no-checkout https://github.com/DrKLO/Telegram.git upstream
+          git -C upstream checkout "$(cat "$GITHUB_WORKSPACE/android-client/UPSTREAM_COMMIT")"
+          git -C upstream submodule update --init --recursive
+
+      - name: Apply QGram patch
+        run: gzip -dc "$GITHUB_WORKSPACE/android-client/patches/qgram.patch.gz" | git -C upstream apply -
+
+      - name: Build QGram debug APK
+        working-directory: upstream
+        env:
+          QGRAM_API_ID: ${{ secrets.QGRAM_API_ID || '900001' }}
+          QGRAM_API_HASH: ${{ secrets.QGRAM_API_HASH }}
+        run: ./gradlew --no-daemon --max-workers=2 :TMessagesProj_App:assembleAfatDebug
+
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          script: |
+            adb install upstream/TMessagesProj_App/build/outputs/apk/afat/debug/TMessagesProj_App-afat-debug.apk
+            adb shell am start -n org.qgram.messenger/org.telegram.ui.LaunchActivity
+            sleep 10
+            adb shell pidof org.qgram.messenger
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qgram-android-debug-${{ github.sha }}
+          path: upstream/TMessagesProj_App/build/outputs/apk/afat/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
