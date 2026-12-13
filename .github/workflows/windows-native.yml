@@ -39,6 +39,10 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+          # tdesktop's x64 dependency builds use the VS 2026 14.44 toolset.
+          # Keep Qt and all third-party libraries on the same MSVC STL ABI.
+          toolset: '14.44'
+          vsversion: '18.0'
 
       - name: Clone tdesktop 7.5.3
         shell: cmd
@@ -57,7 +61,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ../Libraries
-          key: win64-libs-2ace1e89-v1
+          key: win64-libs-2ace1e89-msvc1444-v2
 
       - name: Prepare third-party libraries
         shell: cmd
