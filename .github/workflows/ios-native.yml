@@ -20,7 +20,7 @@ concurrency:
 jobs:
   ios:
     name: iOS Simulator build and login-screen smoke
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
