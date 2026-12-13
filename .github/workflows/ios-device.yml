@@ -1,0 +1,116 @@
+name: iOS device IPA
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ios-device.yml'
+      - 'ios-client/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qgram-ios-device-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ipa:
+    name: Build unsigned iPhone IPA
+    runs-on: xcode-27
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require QGram API credentials
+        env:
+          QGRAM_API_ID: ${{ secrets.QGRAM_API_ID }}
+          QGRAM_API_HASH: ${{ secrets.QGRAM_API_HASH }}
+        run: |
+          if [[ ! "$QGRAM_API_ID" =~ ^[1-9][0-9]*$ || ! "$QGRAM_API_HASH" =~ ^[0-9a-fA-F]{32}$ ]]; then
+            echo 'QGRAM_API_ID and QGRAM_API_HASH must contain registered QGram client credentials.'
+            exit 1
+          fi
+      - name: Checkout pinned Telegram-iOS source
+        run: |
+          git clone --filter=blob:none --no-checkout https://github.com/TelegramMessenger/Telegram-iOS.git upstream
+          git -C upstream fetch --depth=1 origin "$(cat ios-client/UPSTREAM_COMMIT)"
+          git -C upstream checkout --detach FETCH_HEAD
+          git -C upstream submodule update --init --recursive --depth=1
+      - name: Apply QGram changes
+        run: gzip -dc ios-client/patches/qgram-ios.patch.gz | git -C upstream apply
+      - name: Prepare device build configuration
+        working-directory: upstream
+        env:
+          QGRAM_API_ID: ${{ secrets.QGRAM_API_ID }}
+          QGRAM_API_HASH: ${{ secrets.QGRAM_API_HASH }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          config = json.loads(Path('build-system/template_minimal_development_configuration.json').read_text())
+          config.update({
+              'bundle_id': 'org.qgram.messenger',
+              'api_id': os.environ['QGRAM_API_ID'],
+              'api_hash': os.environ['QGRAM_API_HASH'],
+              'team_id': 'QGR4M00000',
+              'app_specific_url_scheme': 'qgram',
+              'is_internal_build': 'true',
+              'is_appstore_build': 'false',
+          })
+          Path('qgram-development-configuration.json').write_text(json.dumps(config))
+          # The compile-only profile is unrelated to the eventual Sideloadly signature.
+          path = Path('Telegram/BUILD')
+          source = path.read_text()
+          needle = '    name = "Telegram",\n    bundle_id = '
+          if source.count(needle) != 1:
+              raise SystemExit('Could not locate main application rule')
+          path.write_text(source.replace(needle, '    name = "Telegram",\n    entitlements_validation = "skip",\n    bundle_id = ', 1))
+          PY
+          python3 build-system/Make/Make.py \
+            --cacheDir="$HOME/telegram-bazel-cache" \
+            generateProject \
+            --configurationPath=qgram-development-configuration.json \
+            --xcodeManagedCodesigning \
+            --disableProvisioningProfiles
+          python3 - <<'PY'
+          from pathlib import Path
+          variables = Path('build-input/configuration-repository/variables.bzl')
+          value = variables.read_text()
+          old = 'telegram_use_xcode_managed_codesigning = True'
+          if old not in value:
+              raise SystemExit('Unexpected build configuration')
+          variables.write_text(value.replace(old, 'telegram_use_xcode_managed_codesigning = False'))
+          profiles = variables.parent / 'provisioning'
+          (profiles / 'Telegram.mobileprovision').write_bytes(Path('build-system/fake-codesigning/profiles/Telegram.mobileprovision').read_bytes())
+          (profiles / 'BUILD').write_text('exports_files(["Telegram.mobileprovision"])\n')
+          PY
+      - name: Build arm64 iPhone app
+        working-directory: upstream
+        run: |
+          BAZEL="$(python3 -c 'from pathlib import Path; import re; s=Path("build-input/configuration-repository/variables.bzl").read_text(); print(re.search(r"telegram_bazel_path = \"([^\"]+)\"", s).group(1))')"
+          "$BAZEL" build //Telegram:Telegram \
+            -c dbg --ios_multi_cpus=arm64 --watchos_cpus=arm64_32 \
+            --define=buildNumber=1 --features=disable_legacy_signing \
+            --features=swift.use_global_module_cache --verbose_failures \
+            --//Telegram:disableExtensions \
+            --disk_cache="$HOME/telegram-bazel-cache" \
+            '--@build_bazel_rules_swift//swift:copt=-j' \
+            '--@build_bazel_rules_swift//swift:copt=4'
+      - name: Package IPA for Sideloadly
+        working-directory: upstream
+        run: |
+          mkdir -p "$RUNNER_TEMP/qgram-ipa" "$RUNNER_TEMP/qgram-artifacts"
+          ditto -x -k bazel-bin/Telegram/Telegram.ipa "$RUNNER_TEMP/qgram-ipa"
+          APP="$RUNNER_TEMP/qgram-ipa/Payload/Telegram.app"
+          if [[ ! -d "$APP" ]]; then echo 'Application payload is missing'; exit 1; fi
+          rm -f "$APP/embedded.mobileprovision"
+          rm -rf "$APP/_CodeSignature"
+          (cd "$RUNNER_TEMP/qgram-ipa" && ditto -c -k --sequesterRsrc Payload "$RUNNER_TEMP/qgram-artifacts/QGram-iOS-unsigned.ipa")
+          shasum -a 256 "$RUNNER_TEMP/qgram-artifacts/QGram-iOS-unsigned.ipa" > "$RUNNER_TEMP/qgram-artifacts/SHA256SUMS.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qgram-ios-device-ipa-${{ github.sha }}
+          path: ${{ runner.temp }}/qgram-artifacts/*
+          if-no-files-found: error
+          retention-days: 30

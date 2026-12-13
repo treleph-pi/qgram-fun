@@ -1,13 +1,6 @@
 name: iOS Simulator build
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/ios-native.yml'
-      - 'ios-client/**'
-      - 'ios-client/patches/**'
   workflow_dispatch:
 
 permissions:
