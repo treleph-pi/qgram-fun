@@ -33,9 +33,17 @@ for attempt in $(seq 1 30); do
   sleep 2
 done
 adb shell pidof "$APP_ID" | grep -q '[0-9]'
-sleep 5
-adb shell uiautomator dump /sdcard/qgram-window.xml
-adb pull /sdcard/qgram-window.xml "$RUNNER_TEMP/qgram-android-window.xml"
+for attempt in $(seq 1 30); do
+  if adb shell uiautomator dump /sdcard/qgram-window.xml >/dev/null 2>&1 \
+      && adb pull /sdcard/qgram-window.xml "$RUNNER_TEMP/qgram-android-window.xml" >/dev/null 2>&1 \
+      && grep -q 'Sign in to QGram' "$RUNNER_TEMP/qgram-android-window.xml" \
+      && grep -q 'Email address' "$RUNNER_TEMP/qgram-android-window.xml"; then
+    break
+  fi
+  sleep 2
+done
+grep -q 'Sign in to QGram' "$RUNNER_TEMP/qgram-android-window.xml"
+grep -q 'Email address' "$RUNNER_TEMP/qgram-android-window.xml"
 adb shell screencap -p /sdcard/qgram-login.png
 adb pull /sdcard/qgram-login.png "$RUNNER_TEMP/qgram-android-login.png"
 python3 - "$RUNNER_TEMP/qgram-android-window.xml" <<'PY'
