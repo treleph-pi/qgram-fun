@@ -63,7 +63,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           script: |
-            adb install upstream/TMessagesProj_App/build/outputs/apk/afat/debug/TMessagesProj_App-afat-debug.apk
+            adb install upstream/TMessagesProj_App/build/outputs/apk/afat/debug/app.apk
             adb shell am start -n org.qgram.messenger/org.telegram.ui.LaunchActivity
             sleep 10
             adb shell pidof org.qgram.messenger
