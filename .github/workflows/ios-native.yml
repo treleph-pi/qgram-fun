@@ -53,7 +53,9 @@ jobs:
               'bundle_id': 'org.qgram.messenger',
               'api_id': os.environ.get('QGRAM_API_ID') or '900001',
               'api_hash': os.environ.get('QGRAM_API_HASH') or '00000000000000000000000000000000',
-              'team_id': '',
+              # A non-signing placeholder keeps upstream Xcode profile metadata analysis satisfiable.
+              # CODE_SIGNING_ALLOWED=NO below ensures no signed app or IPA is produced.
+              'team_id': 'QGR4M00000',
               'app_specific_url_scheme': 'qgram',
               'is_internal_build': 'true',
               'is_appstore_build': 'false',

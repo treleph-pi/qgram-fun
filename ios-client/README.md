@@ -8,7 +8,7 @@ credentials or ask for a seed phrase.
 
 The GitHub Actions workflow builds and boots an unsigned iOS Simulator app. A
 simulator artifact is a development build, not an IPA or a signed distribution.
-Signing is intentionally absent until QGram has lawful Apple signing credentials.
+Signing is intentionally absent until QGram has lawful Apple signing credentials. The simulator workflow uses a compile-only placeholder team identifier so upstream project generation can analyze its profile target; it is not an Apple signing credential and the build disables code signing.
 
 Repository Actions secrets `QGRAM_API_ID` and `QGRAM_API_HASH` supply the
 registered QGram client credentials. If absent, the workflow uses compile-only
