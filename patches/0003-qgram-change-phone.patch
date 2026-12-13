@@ -1,0 +1,260 @@
+diff --git a/Telegram/SourceFiles/core/deep_links/deep_links_settings.cpp b/Telegram/SourceFiles/core/deep_links/deep_links_settings.cpp
+index eaa59fb..1fe7451 100644
+--- a/Telegram/SourceFiles/core/deep_links/deep_links_settings.cpp
++++ b/Telegram/SourceFiles/core/deep_links/deep_links_settings.cpp
+@@ -1836,8 +1836,7 @@ void RegisterSettingsHandlers(Router &router) {
+ 			if (!ctx.controller) {
+ 				return Result::NeedsAuth;
+ 			}
+-			ctx.controller->show(
+-				Ui::MakeInformBox(tr::lng_change_phone_error()));
++			::Settings::ShowChangePhoneBox(ctx.controller);
+ 			return Result::Handled;
+ 		}},
+ 	});
+diff --git a/Telegram/SourceFiles/settings/sections/settings_information.cpp b/Telegram/SourceFiles/settings/sections/settings_information.cpp
+index 39aa4fb..b61f755 100644
+--- a/Telegram/SourceFiles/settings/sections/settings_information.cpp
++++ b/Telegram/SourceFiles/settings/sections/settings_information.cpp
+@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/settings_builder.h"
+ #include "settings/settings_common_session.h"
+ #include "ui/boxes/confirm_box.h"
++#include "ui/layers/generic_box.h"
+ #include "ui/controls/button_context_menu.h"
+ #include "ui/controls/userpic_button.h"
+ #include "ui/widgets/fields/input_field.h"
+@@ -71,6 +72,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "styles/style_menu_icons.h"
+ #include "styles/style_settings.h"
+ #include "styles/style_window.h"
++#include "styles/style_layers.h"
+ 
+ #include <QtCore/QBuffer>
+ #include <QtGui/QGuiApplication>
+@@ -605,9 +607,7 @@ void SetupRows(
+ 	}
+ 
+ 	const auto showChangePhone = [=] {
+-		controller->show(
+-			Ui::MakeInformBox(tr::lng_change_phone_error()));
+-		controller->window().activate();
++		ShowChangePhoneBox(controller);
+ 	};
+ 	const auto phoneButton = AddRow(
+ 		container,
+@@ -1480,6 +1480,202 @@ AccountsEvents SetupAccounts(
+ 	};
+ }
+ 
++namespace {
++
++[[nodiscard]] QString FormatChangePhoneError(const QString &type) {
++	if (type == u"PHONE_NUMBER_INVALID"_q) {
++		return u"Invalid phone number."_q;
++	} else if (type == u"PHONE_NUMBER_OCCUPIED"_q) {
++		return u"This phone number is already in use."_q;
++	} else if (type == u"PHONE_NUMBER_BANNED"_q) {
++		return u"This phone number is banned."_q;
++	} else if (type == u"FRESH_CHANGE_PHONE_FORBIDDEN"_q) {
++		return u"You can only change your phone number 24 hours after logging in."_q;
++	} else if (type == u"PHONE_CODE_INVALID"_q) {
++		return u"Invalid verification code."_q;
++	} else if (type == u"PHONE_CODE_EXPIRED"_q) {
++		return u"Verification code has expired. Please request a new one."_q;
++	} else if (type == u"PHONE_CODE_EMPTY"_q) {
++		return u"Please enter the verification code."_q;
++	}
++	return type.isEmpty() ? u"Failed to update phone number."_q : type;
++}
++
++void ShowChangePhoneCodeBox(
++		not_null<Window::SessionController*> controller,
++		const QString &phoneDigits,
++		const QString &phoneCodeHash) {
++	const auto session = &controller->session();
++	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
++		box->setTitle(rpl::single(u"Enter Verification Code"_q));
++
++		box->addRow(
++			object_ptr<Ui::FlatLabel>(
++				box,
++				rpl::single(u"We sent a verification code to your Notifications chat for +%1."_q.arg(phoneDigits)),
++				st::boxLabel));
++
++		const auto codeField = box->addRow(
++			object_ptr<Ui::InputField>(
++				box,
++				st::defaultInputField,
++				rpl::single(u"Code"_q)),
++			st::boxRowPadding);
++		const auto errorLabel = box->addRow(
++			object_ptr<Ui::FlatLabel>(box, rpl::single(QString()), st::boxLabel),
++			st::boxRowPadding);
++		errorLabel->setTextColorOverride(st::boxTextFgError->c);
++
++		struct State {
++			mtpRequestId requestId = 0;
++		};
++		const auto state = box->lifetime().make_state<State>();
++		box->lifetime().add([=] {
++			if (state->requestId) {
++				session->api().request(state->requestId).cancel();
++			}
++		});
++
++		const auto submit = [=] {
++			if (state->requestId) {
++				return;
++			}
++			const auto code = codeField->getLastText().trimmed();
++			if (code.isEmpty()) {
++				errorLabel->setText(FormatChangePhoneError(u"PHONE_CODE_EMPTY"_q));
++				codeField->showError();
++				return;
++			}
++			errorLabel->setText(QString());
++			state->requestId = session->api().request(MTPaccount_ChangePhone(
++				MTP_string(phoneDigits),
++				MTP_string(phoneCodeHash),
++				MTP_string(code)
++			)).done([=](const MTPUser &result) {
++				state->requestId = 0;
++				session->data().processUser(result);
++				controller->showToast(u"Phone number updated"_q);
++				box->closeBox();
++			}).fail([=](const MTP::Error &error) {
++				state->requestId = 0;
++				errorLabel->setText(FormatChangePhoneError(error.type()));
++				codeField->showError();
++			}).send();
++		};
++
++		codeField->submits(
++		) | rpl::on_next(submit, codeField->lifetime());
++
++		box->setFocusCallback([=] {
++			codeField->setFocusFast();
++		});
++		box->addButton(tr::lng_settings_save(), submit);
++		box->addButton(tr::lng_cancel(), [=] {
++			box->closeBox();
++		});
++	}));
++}
++
++} // namespace
++
++void ShowChangePhoneBox(not_null<Window::SessionController*> controller) {
++	if (controller->showFrozenError()) {
++		return;
++	}
++	const auto session = &controller->session();
++	const auto currentPhone = session->user()->phone();
++	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
++		box->setTitle(rpl::single(u"Change Phone Number"_q));
++
++		box->addRow(
++			object_ptr<Ui::FlatLabel>(
++				box,
++				rpl::single(u"Enter the new phone number for your account."_q),
++				st::boxLabel));
++
++		const auto initial = currentPhone.isEmpty()
++			? QString()
++			: (u"+"_q + currentPhone);
++		const auto phoneField = box->addRow(
++			object_ptr<Ui::InputField>(
++				box,
++				st::defaultInputField,
++				tr::lng_settings_phone_label(),
++				initial),
++			st::boxRowPadding);
++		const auto errorLabel = box->addRow(
++			object_ptr<Ui::FlatLabel>(box, rpl::single(QString()), st::boxLabel),
++			st::boxRowPadding);
++		errorLabel->setTextColorOverride(st::boxTextFgError->c);
++
++		struct State {
++			mtpRequestId requestId = 0;
++		};
++		const auto state = box->lifetime().make_state<State>();
++		box->lifetime().add([=] {
++			if (state->requestId) {
++				session->api().request(state->requestId).cancel();
++			}
++		});
++
++		const auto submit = [=] {
++			if (state->requestId) {
++				return;
++			}
++			QString digits;
++			for (const auto &ch : phoneField->getLastText()) {
++				if (ch.isDigit()) {
++					digits.append(ch);
++				}
++			}
++			if (digits.isEmpty()) {
++				errorLabel->setText(FormatChangePhoneError(u"PHONE_NUMBER_INVALID"_q));
++				phoneField->showError();
++				return;
++			}
++			errorLabel->setText(QString());
++			state->requestId = session->api().request(MTPaccount_SendChangePhoneCode(
++				MTP_string(digits),
++				MTP_codeSettings(
++					MTP_flags(0),
++					MTPVector<MTPbytes>(),
++					MTPstring(),
++					MTPBool())
++			)).done([=](const MTPauth_SentCode &result) {
++				state->requestId = 0;
++				const auto hash = result.match([&](const MTPDauth_sentCode &data) {
++					return qs(data.vphone_code_hash());
++				}, [&](const MTPDauth_sentCodeSuccess &) {
++					return QString();
++				}, [&](const MTPDauth_sentCodePaymentRequired &) {
++					return QString();
++				});
++				if (hash.isEmpty()) {
++					errorLabel->setText(u"Unexpected server response."_q);
++					return;
++				}
++				box->closeBox();
++				ShowChangePhoneCodeBox(controller, digits, hash);
++			}).fail([=](const MTP::Error &error) {
++				state->requestId = 0;
++				errorLabel->setText(FormatChangePhoneError(error.type()));
++				phoneField->showError();
++			}).send();
++		};
++
++		phoneField->submits(
++		) | rpl::on_next(submit, phoneField->lifetime());
++
++		box->setFocusCallback([=] {
++			phoneField->setFocusFast();
++		});
++		box->addButton(tr::lng_continue(), submit);
++		box->addButton(tr::lng_cancel(), [=] {
++			box->closeBox();
++		});
++	}));
++}
++
+ void UpdatePhotoLocally(not_null<UserData*> user, const QImage &image) {
+ 	auto bytes = QByteArray();
+ 	auto buffer = QBuffer(&bytes);
+diff --git a/Telegram/SourceFiles/settings/sections/settings_information.h b/Telegram/SourceFiles/settings/sections/settings_information.h
+index 54435fa..f8affeb 100644
+--- a/Telegram/SourceFiles/settings/sections/settings_information.h
++++ b/Telegram/SourceFiles/settings/sections/settings_information.h
+@@ -39,6 +39,7 @@ AccountsEvents SetupAccounts(
+ 	not_null<Window::SessionController*> controller);
+ 
+ void UpdatePhotoLocally(not_null<UserData*> user, const QImage &image);
++void ShowChangePhoneBox(not_null<Window::SessionController*> controller);
+ 
+ namespace Badge {
+ 

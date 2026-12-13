@@ -27,7 +27,7 @@ if [ ! -d "$TD_SRC/Telegram" ]; then
   git -C "$TD_SRC" submodule update --init --recursive --depth 1
 fi
 
-for PATCH in 0001-qgram-native.patch 0002-qgram-email-totp.patch; do
+for PATCH in 0001-qgram-native.patch 0002-qgram-email-totp.patch 0003-qgram-change-phone.patch; do
   if git -C "$TD_SRC" apply --reverse --check "$ROOT/patches/$PATCH" 2>/dev/null; then
     echo "==> $PATCH already applied"
   else

@@ -55,6 +55,7 @@ jobs:
         run: |
           git -C ..\tdesktop apply "%GITHUB_WORKSPACE%\patches\0001-qgram-native.patch"
           git -C ..\tdesktop apply "%GITHUB_WORKSPACE%\patches\0002-qgram-email-totp.patch"
+          git -C ..\tdesktop apply "%GITHUB_WORKSPACE%\patches\0003-qgram-change-phone.patch"
 
       - name: Cache third-party libraries
         uses: actions/cache@v4
