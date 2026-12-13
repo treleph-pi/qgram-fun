@@ -98,9 +98,21 @@ jobs:
           xcrun simctl bootstatus "$SIMULATOR_ID" -b
           xcrun simctl install "$SIMULATOR_ID" "$APP"
           xcrun simctl launch "$SIMULATOR_ID" org.qgram.messenger
-          sleep 5
-          xcrun simctl io "$SIMULATOR_ID" screenshot "$RUNNER_TEMP/qgram-ios-login.png"
-          swift ios-client/scripts/verify-login-screen.swift "$RUNNER_TEMP/qgram-ios-login.png"
+          VERIFIED=0
+          for attempt in $(seq 1 30); do
+            xcrun simctl io "$SIMULATOR_ID" screenshot "$RUNNER_TEMP/qgram-ios-login.png" >/dev/null
+            if swift ios-client/scripts/verify-login-screen.swift "$RUNNER_TEMP/qgram-ios-login.png" >"$RUNNER_TEMP/qgram-ios-ocr.txt" 2>&1; then
+              cat "$RUNNER_TEMP/qgram-ios-ocr.txt"
+              VERIFIED=1
+              break
+            fi
+            sleep 2
+          done
+          if [[ "$VERIFIED" != 1 ]]; then
+            cat "$RUNNER_TEMP/qgram-ios-ocr.txt"
+            echo "QGram email login screen did not appear during the 60-second simulator startup window"
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@v4
         if: always()
