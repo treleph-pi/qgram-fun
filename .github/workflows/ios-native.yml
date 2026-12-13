@@ -1,0 +1,100 @@
+name: iOS Simulator build
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/ios-native.yml'
+      - 'ios-client/**'
+      - 'ios-client/patches/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qgram-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: iOS Simulator build and login-screen smoke
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkout pinned Telegram-iOS source
+        run: |
+          git clone --filter=blob:none --no-checkout https://github.com/TelegramMessenger/Telegram-iOS.git upstream
+          git -C upstream fetch --depth=1 origin "$(cat ios-client/UPSTREAM_COMMIT)"
+          git -C upstream checkout --detach FETCH_HEAD
+          git -C upstream submodule update --init --recursive --depth=1
+
+      - name: Apply QGram email authorization
+        run: |
+          gzip -dc ios-client/patches/qgram-ios.patch.gz > "$RUNNER_TEMP/qgram-ios-auth.patch"
+          git -C upstream apply --check "$RUNNER_TEMP/qgram-ios-auth.patch"
+          git -C upstream apply "$RUNNER_TEMP/qgram-ios-auth.patch"
+          git -C upstream diff --check
+
+      - name: Generate unsigned simulator project
+        working-directory: upstream
+        env:
+          QGRAM_API_ID: ${{ secrets.QGRAM_API_ID }}
+          QGRAM_API_HASH: ${{ secrets.QGRAM_API_HASH }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          config = json.loads(Path('build-system/template_minimal_development_configuration.json').read_text())
+          config.update({
+              'bundle_id': 'org.qgram.messenger',
+              'api_id': os.environ.get('QGRAM_API_ID') or '900001',
+              'api_hash': os.environ.get('QGRAM_API_HASH') or '00000000000000000000000000000000',
+              'team_id': '',
+              'app_specific_url_scheme': 'qgram',
+              'is_internal_build': 'true',
+              'is_appstore_build': 'false',
+          })
+          Path('qgram-development-configuration.json').write_text(json.dumps(config))
+          PY
+          python3 build-system/Make/Make.py \
+            --cacheDir="$HOME/telegram-bazel-cache" \
+            generateProject \
+            --configurationPath=qgram-development-configuration.json \
+            --xcodeManagedCodesigning
+
+      - name: Build simulator app
+        run: |
+          xcodebuild \
+            -project upstream/Telegram.xcodeproj \
+            -scheme Telegram \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/qgram-ios-derived" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Boot, launch and verify QGram login screen
+        run: |
+          APP="$RUNNER_TEMP/qgram-ios-derived/Build/Products/Debug-iphonesimulator/Telegram.app"
+          SIMULATOR_ID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for group in d.values() for x in group if x["name"].startswith("iPhone")))')"
+          xcrun simctl boot "$SIMULATOR_ID"
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          xcrun simctl install "$SIMULATOR_ID" "$APP"
+          xcrun simctl launch "$SIMULATOR_ID" org.qgram.messenger
+          sleep 5
+          xcrun simctl io "$SIMULATOR_ID" screenshot "$RUNNER_TEMP/qgram-ios-login.png"
+          swift ios-client/scripts/verify-login-screen.swift "$RUNNER_TEMP/qgram-ios-login.png"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qgram-ios-simulator-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/qgram-ios-derived/Build/Products/Debug-iphonesimulator/Telegram.app
+            ${{ runner.temp }}/qgram-ios-login.png
+          if-no-files-found: error
+          retention-days: 30
