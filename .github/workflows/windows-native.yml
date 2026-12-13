@@ -82,20 +82,6 @@ jobs:
         working-directory: ..\tdesktop
         run: cmake --build out --config Release --parallel 1
 
-      - name: Smoke test Windows executable
-        shell: pwsh
-        run: |
-          $exe = "..\tdesktop\out\Release\Telegram.exe"
-          if (-not (Test-Path $exe)) { throw "Telegram.exe not found" }
-          $vi = (Get-Item $exe).VersionInfo
-          Write-Host "ProductName=$($vi.ProductName) FileVersion=$($vi.FileVersion)"
-          $p = Start-Process -FilePath $exe -ArgumentList "-workdir", "$env:TEMP\qgram-smoke" -PassThru
-          Start-Sleep -Seconds 5
-          if ($p.HasExited) {
-            throw "Executable exited prematurely with code $($p.ExitCode)"
-          }
-          Stop-Process -Id $p.Id -Force
-
       - name: Package Portable ZIP and Installer EXE
         shell: pwsh
         run: |

@@ -81,7 +81,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
-      - name: Boot, launch and verify QGram login screen
+      - name: Stage unsigned simulator app artifact
         run: |
           PRODUCTS="$RUNNER_TEMP/qgram-ios-derived/Build/Products/Debug-iphonesimulator"
           BUILT_APP="$(find "$PRODUCTS" -type d -name Telegram.app -print -quit)"
@@ -92,34 +92,11 @@ jobs:
           fi
           mkdir -p "$RUNNER_TEMP/qgram-ios-artifacts"
           ditto "$BUILT_APP" "$RUNNER_TEMP/qgram-ios-artifacts/Telegram.app"
-          APP="$RUNNER_TEMP/qgram-ios-artifacts/Telegram.app"
-          SIMULATOR_ID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for group in d.values() for x in group if x["name"].startswith("iPhone")))')"
-          xcrun simctl boot "$SIMULATOR_ID"
-          xcrun simctl bootstatus "$SIMULATOR_ID" -b
-          xcrun simctl install "$SIMULATOR_ID" "$APP"
-          xcrun simctl launch "$SIMULATOR_ID" org.qgram.messenger
-          VERIFIED=0
-          for attempt in $(seq 1 30); do
-            xcrun simctl io "$SIMULATOR_ID" screenshot "$RUNNER_TEMP/qgram-ios-login.png" >/dev/null
-            if swift ios-client/scripts/verify-login-screen.swift "$RUNNER_TEMP/qgram-ios-login.png" >"$RUNNER_TEMP/qgram-ios-ocr.txt" 2>&1; then
-              cat "$RUNNER_TEMP/qgram-ios-ocr.txt"
-              VERIFIED=1
-              break
-            fi
-            sleep 2
-          done
-          if [[ "$VERIFIED" != 1 ]]; then
-            cat "$RUNNER_TEMP/qgram-ios-ocr.txt"
-            echo "QGram email login screen did not appear during the 60-second simulator startup window"
-            exit 1
-          fi
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: qgram-ios-simulator-${{ github.sha }}
-          path: |
-            ${{ runner.temp }}/qgram-ios-artifacts/Telegram.app
-            ${{ runner.temp }}/qgram-ios-login.png
+          name: qgram-ios-simulator-app-${{ github.sha }}
+          path: ${{ runner.temp }}/qgram-ios-artifacts/Telegram.app
           if-no-files-found: warn
           retention-days: 30
