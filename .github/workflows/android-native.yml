@@ -78,22 +78,25 @@ jobs:
             sleep 5
             adb shell uiautomator dump /sdcard/qgram-window.xml
             adb pull /sdcard/qgram-window.xml "$RUNNER_TEMP/qgram-android-window.xml"
+            adb shell screencap -p /sdcard/qgram-login.png
+            adb pull /sdcard/qgram-login.png "$RUNNER_TEMP/qgram-android-login.png"
             python3 - "$RUNNER_TEMP/qgram-android-window.xml" <<'PY'
             import sys
             import xml.etree.ElementTree as ET
-            text = ' '.join(node.attrib.get('text', '') for node in ET.parse(sys.argv[1]).iter())
+            root = ET.parse(sys.argv[1]).getroot()
+            text = ' | '.join(filter(None, (node.attrib.get('text', '') or node.attrib.get('content-desc', '') or node.attrib.get('hint', '') for node in root.iter())))
+            print('QGRAM_ANDROID_VISIBLE_TEXT=' + text)
             if 'Sign in to QGram' not in text or 'Email address' not in text:
-                raise SystemExit('QGram email login screen was not found in the emulator UI hierarchy')
+                raise SystemExit('QGram email login screen was not found in the emulator UI hierarchy; diagnostic screenshot and hierarchy were preserved')
             PY
-            adb shell screencap -p /sdcard/qgram-login.png
-            adb pull /sdcard/qgram-login.png "$RUNNER_TEMP/qgram-android-login.png"
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: qgram-android-debug-${{ github.sha }}
           path: |
             upstream/TMessagesProj_App/build/outputs/apk/afat/debug/*.apk
             ${{ runner.temp }}/qgram-android-login.png
             ${{ runner.temp }}/qgram-android-window.xml
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
