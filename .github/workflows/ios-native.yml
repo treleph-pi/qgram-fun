@@ -64,7 +64,8 @@ jobs:
             --cacheDir="$HOME/telegram-bazel-cache" \
             generateProject \
             --configurationPath=qgram-development-configuration.json \
-            --xcodeManagedCodesigning
+            --xcodeManagedCodesigning \
+            --disableProvisioningProfiles
 
       - name: Build simulator app
         run: |
