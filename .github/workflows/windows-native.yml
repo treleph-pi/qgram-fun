@@ -80,7 +80,7 @@ jobs:
       - name: Build Release
         shell: cmd
         working-directory: ..\tdesktop
-        run: cmake --build out --config Release --parallel 2
+        run: cmake --build out --config Release --parallel 1
 
       - name: Smoke test Windows executable
         shell: pwsh
