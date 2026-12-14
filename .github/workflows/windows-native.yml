@@ -91,8 +91,8 @@ jobs:
       - name: Increase virtual memory for MSVC
         uses: al-cheb/configure-pagefile-action@9b6da52fb72a3c6147c1aad2df22d8d905681adc # v1.5
         with:
-          minimum-size: 8GB
-          maximum-size: 16GB
+          minimum-size: 16GB
+          maximum-size: 32GB
           disk-root: 'D:'
 
       - name: Disable CRLF conversion
@@ -162,7 +162,7 @@ jobs:
         env:
           QGRAM_API_ID: ${{ secrets.QGRAM_API_ID }}
           QGRAM_API_HASH: ${{ secrets.QGRAM_API_HASH }}
-        run: configure.bat x64 -D TDESKTOP_API_ID=%QGRAM_API_ID% -D TDESKTOP_API_HASH=%QGRAM_API_HASH% -D CMAKE_DISABLE_PRECOMPILE_HEADERS=ON
+        run: configure.bat x64 -D TDESKTOP_API_ID=%QGRAM_API_ID% -D TDESKTOP_API_HASH=%QGRAM_API_HASH%
 
       - name: Build Release
         shell: cmd
