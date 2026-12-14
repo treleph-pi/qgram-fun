@@ -71,7 +71,7 @@ jobs:
       - name: Cache third-party libraries
         uses: actions/cache@v4
         with:
-          path: ../Libraries
+          path: ${{ runner.workspace }}/Libraries
           key: win64-libs-2ace1e89-msvc1444-v3
 
       - name: Prepare third-party libraries
@@ -138,7 +138,7 @@ jobs:
         id: libraries
         uses: actions/cache/restore@v4
         with:
-          path: ../Libraries
+          path: ${{ runner.workspace }}/Libraries
           key: win64-libs-2ace1e89-msvc1444-v3
           fail-on-cache-miss: true
 
