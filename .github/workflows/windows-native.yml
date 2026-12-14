@@ -162,7 +162,7 @@ jobs:
         env:
           QGRAM_API_ID: ${{ secrets.QGRAM_API_ID }}
           QGRAM_API_HASH: ${{ secrets.QGRAM_API_HASH }}
-        run: configure.bat x64 -D TDESKTOP_API_ID=%QGRAM_API_ID% -D TDESKTOP_API_HASH=%QGRAM_API_HASH%
+        run: configure.bat x64 -D TDESKTOP_API_ID=%QGRAM_API_ID% -D TDESKTOP_API_HASH=%QGRAM_API_HASH% -D CMAKE_DISABLE_PRECOMPILE_HEADERS=ON
 
       - name: Build Release
         shell: cmd
