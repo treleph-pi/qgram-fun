@@ -17,8 +17,8 @@ permissions:
   contents: read
 
 jobs:
-  windows:
-    name: Windows x64 (MSVC)
+  dependencies:
+    name: Prepare Windows dependencies
     runs-on: windows-latest
     timeout-minutes: 360
     steps:
@@ -72,7 +72,75 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ../Libraries
-          key: win64-libs-2ace1e89-msvc1444-v2
+          key: win64-libs-2ace1e89-msvc1444-v3
+
+      - name: Prepare third-party libraries
+        shell: cmd
+        working-directory: ..\tdesktop
+        env:
+          SKIP_DUMPSYMS: '1'
+        run: Telegram\build\prepare\win.bat
+
+
+  windows:
+    name: Windows x64 (MSVC)
+    needs: dependencies
+    runs-on: windows-latest
+    timeout-minutes: 360
+    steps:
+      - name: Disable CRLF conversion
+        shell: bash
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+          # tdesktop's x64 dependency builds use the VS 2026 14.44 toolset.
+          # Keep Qt and all third-party libraries on the same MSVC STL ABI.
+          toolset: '14.44'
+
+      - name: Clone tdesktop 7.5.3
+        shell: cmd
+        run: |
+          git clone --recursive https://github.com/telegramdesktop/tdesktop.git ..\tdesktop
+          git -C ..\tdesktop checkout 2ace1e894515be4cf8c9e9c69347346404effe42
+          git -C ..\tdesktop submodule update --init --recursive
+
+      - name: Apply QGram patch
+        shell: cmd
+        run: |
+          git -C ..\tdesktop apply "%GITHUB_WORKSPACE%\patches\0001-qgram-native.patch"
+          git -C ..\tdesktop apply "%GITHUB_WORKSPACE%\patches\0002-qgram-email-totp.patch"
+          git -C ..\tdesktop apply "%GITHUB_WORKSPACE%\patches\0003-qgram-change-phone.patch"
+
+      - name: Limit compiler memory use
+        shell: pwsh
+        run: |
+          $path = '..\tdesktop\cmake\options_win.cmake'
+          $source = [IO.File]::ReadAllText((Resolve-Path $path))
+          $needle = '/MP     # Enable multi process build.'
+          if (($source.Split(@($needle), [StringSplitOptions]::None).Count - 1) -ne 1) {
+            throw 'Unexpected upstream MSVC parallel compiler option'
+          }
+          [IO.File]::WriteAllText((Resolve-Path $path), $source.Replace($needle, '/MP1    # Limit concurrent compiler processes on the runner.'))
+
+      - name: Restore third-party libraries
+        id: libraries
+        uses: actions/cache/restore@v4
+        with:
+          path: ../Libraries
+          key: win64-libs-2ace1e89-msvc1444-v3
+          fail-on-cache-miss: true
 
       - name: Prepare third-party libraries
         shell: cmd
