@@ -106,8 +106,8 @@ jobs:
           if [[ ! -d "$APP" ]]; then echo 'Application payload is missing'; exit 1; fi
           rm -f "$APP/embedded.mobileprovision"
           rm -rf "$APP/_CodeSignature"
-          (cd "$RUNNER_TEMP/qgram-ipa" && ditto -c -k --sequesterRsrc --keepParent Payload "$RUNNER_TEMP/qgram-artifacts/QGram-iOS-unsigned.ipa")
-          shasum -a 256 "$RUNNER_TEMP/qgram-artifacts/QGram-iOS-unsigned.ipa" > "$RUNNER_TEMP/qgram-artifacts/SHA256SUMS.txt"
+          (cd "$RUNNER_TEMP/qgram-ipa" && zip -qry "$RUNNER_TEMP/qgram-artifacts/QGram-iOS-unsigned.ipa" Payload)
+          (cd "$RUNNER_TEMP/qgram-artifacts" && shasum -a 256 QGram-iOS-unsigned.ipa > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
           name: qgram-ios-device-ipa-${{ github.sha }}
