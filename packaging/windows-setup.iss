@@ -14,6 +14,7 @@ OutputDir={#ReleasePath}
 OutputBaseFilename=QGram-Desktop-{#MyAppVersion}-windows-x64-setup
 Compression=lzma2
 SolidCompression=yes
+SetupIconFile=..\assets\qgram-windows.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 
 [Tasks]

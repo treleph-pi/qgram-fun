@@ -1,0 +1,201 @@
+diff --git a/Telegram/SourceFiles/intro/intro_qgram.cpp b/Telegram/SourceFiles/intro/intro_qgram.cpp
+index 4e3fbb2..977c0fd 100644
+--- a/Telegram/SourceFiles/intro/intro_qgram.cpp
++++ b/Telegram/SourceFiles/intro/intro_qgram.cpp
+@@ -19,6 +19,7 @@ This file is part of QGram Desktop, a fork of Telegram Desktop.
+ #include <QtCore/QJsonArray>
+ #include <QtCore/QRegularExpression>
+ #include <QtCore/QStringList>
++#include <QtCore/QTimer>
+ #include <QtNetwork/QNetworkReply>
+ #include <QtNetwork/QNetworkRequest>
+ #include <QtWidgets/QMessageBox>
+@@ -32,7 +33,7 @@ constexpr auto kCodeLength = 6;
+ 
+ [[nodiscard]] QString PrettyError(QString detail) {
+ 	if (detail == u"PHONE_CODE_INVALID"_q) {
+-		return u"Invalid code. Check your e-mail and try again."_q;
++		return u"Invalid code. Check the code and try again."_q;
+ 	} else if (detail == u"PHONE_CODE_EXPIRED"_q) {
+ 		return u"The code has expired. Request a new one."_q;
+ 	} else if (detail == u"TOTP_INVALID"_q) {
+@@ -62,7 +63,8 @@ QGramWidget::QGramWidget(
+ , _totp(this, st::introName, rpl::single(u"Authenticator or recovery code"_q))
+ , _first(this, st::introName, rpl::single(u"First name"_q))
+ , _last(this, st::introName, rpl::single(u"Last name"_q))
+-, _resend(this, u"Resend code"_q, st::introLink) {
++, _resend(this, u"Resend code"_q, st::introLink)
++, _method(this, u"Sign in with an anonymous number"_q, st::introLink) {
+ 	_email->setMaxLength(254);
+ 	_code->setMaxLength(kCodeLength);
+ 	_totp->setMaxLength(64);
+@@ -108,6 +110,16 @@ QGramWidget::QGramWidget(
+ 		}
+ 	});
+ 
++	_method->addClickHandler([=] {
++		if (_busy) {
++			return;
++		}
++		_numberLogin = !_numberLogin;
++		_email->setText(QString());
++		setState(State::Email);
++		setInnerFocus();
++	});
++
+ 	setState(State::Email);
+ }
+ 
+@@ -142,6 +154,7 @@ void QGramWidget::setBusy(bool busy) {
+ 	_first->setEnabled(!busy);
+ 	_last->setEnabled(!busy);
+ 	_resend->setVisible(_state == State::Code && !busy);
++	_method->setVisible(_state == State::Email && !busy);
+ 	refreshNextText();
+ }
+ 
+@@ -165,15 +178,24 @@ void QGramWidget::setState(State state) {
+ 	_first->setVisible(state == State::Signup);
+ 	_last->setVisible(state == State::Signup);
+ 	_resend->setVisible(state == State::Code);
++	_method->setVisible(state == State::Email);
++	_method->setText(_numberLogin
++		? u"Sign in with email"_q
++		: u"Sign in with an anonymous number"_q);
++	_email->setPlaceholder(rpl::single(_numberLogin ? u"Anonymous number"_q : u"Email"_q));
+ 
+ 	if (state == State::Email) {
+ 		setTitleText(rpl::single(u"Sign in to QGram"_q));
+ 		setDescriptionText(rpl::single(
+-			u"Enter your e-mail and we will send you a login code."_q));
++			_numberLogin
++				? u"Enter your anonymous number to receive a code."_q
++				: u"Enter your email and we will send you a login code."_q));
+ 	} else if (state == State::Code) {
+ 		setTitleText(rpl::single(u"Enter the code"_q));
+ 		setDescriptionText(rpl::single(
+-			u"Code sent to "_q + _emailValue + u"."_q));
++			_numberLogin
++				? u"Find the code for "_q + _emailValue + u" in QGram Fragment."_q
++				: u"Code sent to "_q + _emailValue + u"."_q));
+ 	} else if (state == State::Totp) {
+ 		setTitleText(rpl::single(u"Two-step verification"_q));
+ 		setDescriptionText(rpl::single(
+@@ -181,7 +203,7 @@ void QGramWidget::setState(State state) {
+ 	} else {
+ 		setTitleText(rpl::single(u"Create your account"_q));
+ 		setDescriptionText(rpl::single(
+-			u"This e-mail is new. Choose a name for your QGram account."_q));
++			u"Add your name to finish signing up."_q));
+ 	}
+ 	refreshNextText();
+ 	updateControlsGeometry();
+@@ -201,17 +223,19 @@ void QGramWidget::submit() {
+ 
+ void QGramWidget::sendCode() {
+ 	auto email = fieldText(*_email).toLower();
+-	if (email.isEmpty() || !email.contains('@')) {
+-		showFormError(u"Enter a valid e-mail address."_q);
++	if (email.isEmpty() || (!_numberLogin && !email.contains('@'))) {
++		showFormError(_numberLogin
++			? u"Enter your anonymous number."_q
++			: u"Enter a valid email address."_q);
+ 		return;
+ 	}
+ 	setBusy(true);
+ 	_emailValue = email;
+ 	postJson(
+-		u"email/send-code"_q,
+-		QJsonObject{{u"email"_q, email}},
++		_numberLogin ? u"number/send-code"_q : u"email/send-code"_q,
++		QJsonObject{{_numberLogin ? u"number"_q : u"email"_q, email}},
+ 		[=](const QJsonObject &result) {
+-			const auto hash = result.value(u"code_hash"_q).toString();
++			const auto hash = result.value(_numberLogin ? u"challenge"_q : u"code_hash"_q).toString();
+ 			if (hash.isEmpty()) {
+ 				setBusy(false);
+ 				showFormError(u"The server did not return a login code."_q);
+@@ -228,15 +252,15 @@ void QGramWidget::sendCode() {
+ void QGramWidget::verifyCode() {
+ 	const auto code = normalizedCode();
+ 	if (code.size() != kCodeLength) {
+-		showFormError(u"Enter the 6-digit code from the e-mail."_q);
++		showFormError(u"Enter the six-digit sign-in code."_q);
+ 		return;
+ 	}
+ 	setBusy(true);
+ 	postJson(
+-		u"email/verify-code"_q,
++		_numberLogin ? u"number/verify-code"_q : u"email/verify-code"_q,
+ 		QJsonObject{
+-			{ u"email"_q, _emailValue },
+-			{ u"code_hash"_q, _codeHash },
++			{ _numberLogin ? u"number"_q : u"email"_q, _emailValue },
++			{ _numberLogin ? u"challenge"_q : u"code_hash"_q, _codeHash },
+ 			{ u"code"_q, code },
+ 			{ u"api_id"_q, ApiId },
+ 		},
+@@ -307,7 +331,7 @@ void QGramWidget::signUp() {
+ 	const auto lastName = fieldText(*_last);
+ 	setBusy(true);
+ 	postJson(
+-		u"email/sign-up"_q,
++		_numberLogin ? u"number/sign-up"_q : u"email/sign-up"_q,
+ 		QJsonObject{
+ 			{ u"signup_token"_q, _signupToken },
+ 			{ u"first_name"_q, firstName },
+@@ -356,6 +380,16 @@ void QGramWidget::requestTicket(const QString &ticket) {
+ 		_importRequest = 0;
+ 		importFail(error);
+ 	}).handleFloodErrors().send();
++	const auto request = _importRequest;
++	QTimer::singleShot(30'000, this, [=] {
++		if (!_importRequest || _importRequest != request) {
++			return;
++		}
++		api().request(base::take(_importRequest)).cancel();
++		setState(State::Email);
++		setInnerFocus();
++		showFormError(u"QGram did not respond. Request a new code and try again."_q);
++	});
+ }
+ 
+ void QGramWidget::importFail(const MTP::Error &error) {
+@@ -402,6 +436,7 @@ void QGramWidget::postJson(
+ 		Fn<void(const QJsonObject &)> done) {
+ 	const auto url = QUrl(QString::fromLatin1(kApiBase) + path);
+ 	auto request = QNetworkRequest(url);
++	request.setTransferTimeout(20'000);
+ 	request.setHeader(
+ 		QNetworkRequest::ContentTypeHeader,
+ 		u"application/json"_q);
+@@ -452,6 +487,9 @@ void QGramWidget::updateControlsGeometry() {
+ 	_last->moveToLeft(
+ 		left,
+ 		top + st::introName.heightMin + st::introPhoneTop);
++	_method->moveToLeft(
++		left + st::buttonRadius,
++		top + st::introName.heightMin + st::introLinkTop);
+ 	_resend->moveToLeft(
+ 		left + st::buttonRadius,
+ 		top + st::introName.heightMin + st::introLinkTop);
+diff --git a/Telegram/SourceFiles/intro/intro_qgram.h b/Telegram/SourceFiles/intro/intro_qgram.h
+index cf7b873..358b393 100644
+--- a/Telegram/SourceFiles/intro/intro_qgram.h
++++ b/Telegram/SourceFiles/intro/intro_qgram.h
+@@ -85,6 +85,7 @@ private:
+ 	object_ptr<Ui::InputField> _first;
+ 	object_ptr<Ui::InputField> _last;
+ 	object_ptr<Ui::LinkButton> _resend;
++	object_ptr<Ui::LinkButton> _method;
+ 
+ 	QNetworkAccessManager _network;
+ 	QPointer<QNetworkReply> _reply;
+@@ -97,6 +98,7 @@ private:
+ 	QString _signupToken;
+ 	mtpRequestId _importRequest = 0;
+ 	bool _busy = false;
++	bool _numberLogin = false;
+ };
+ 
+ } // namespace details

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - qgram-windows-login
     paths:
       - '.github/workflows/windows-native.yml'
       - 'patches/**'
@@ -56,6 +57,7 @@ jobs:
           git -C ..\tdesktop apply "%GITHUB_WORKSPACE%\patches\0001-qgram-native.patch"
           git -C ..\tdesktop apply "%GITHUB_WORKSPACE%\patches\0002-qgram-email-totp.patch"
           git -C ..\tdesktop apply "%GITHUB_WORKSPACE%\patches\0003-qgram-change-phone.patch"
+          git -C ..\tdesktop apply "%GITHUB_WORKSPACE%\patches\0005-qgram-desktop-number-login.patch"
 
       - name: Limit compiler memory use
         shell: pwsh
@@ -129,6 +131,7 @@ jobs:
           git -C ..\tdesktop apply "%GITHUB_WORKSPACE%\patches\0001-qgram-native.patch"
           git -C ..\tdesktop apply "%GITHUB_WORKSPACE%\patches\0002-qgram-email-totp.patch"
           git -C ..\tdesktop apply "%GITHUB_WORKSPACE%\patches\0003-qgram-change-phone.patch"
+          git -C ..\tdesktop apply "%GITHUB_WORKSPACE%\patches\0005-qgram-desktop-number-login.patch"
 
       - name: Limit compiler memory use
         shell: pwsh
@@ -156,6 +159,10 @@ jobs:
           SKIP_DUMPSYMS: '1'
         run: Telegram\build\prepare\win.bat
 
+      - name: Set QGram application icon
+        shell: pwsh
+        run: Copy-Item "assets\qgram-windows.ico" "..\tdesktop\Telegram\Resources\art\icon256.ico" -Force
+
       - name: Configure
         shell: cmd
         working-directory: ..\tdesktop\Telegram
@@ -169,6 +176,25 @@ jobs:
         working-directory: ..\tdesktop
         run: cmake --build out --config Release --parallel 1
 
+      - name: Verify Windows startup
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path "..\tdesktop\out\Release\Telegram.exe").Path
+          $workdir = Join-Path $env:RUNNER_TEMP "qgram-smoke"
+          New-Item -ItemType Directory -Force -Path $workdir | Out-Null
+          $process = Start-Process $exe -ArgumentList "-many", "-workdir", "`"$workdir`"" -PassThru
+          try {
+            for ($attempt = 0; $attempt -lt 30; $attempt++) {
+              Start-Sleep -Seconds 1
+              $process.Refresh()
+              if ($process.HasExited) { throw "QGram exited with $($process.ExitCode)" }
+              if ($process.MainWindowHandle -ne 0) { break }
+            }
+            if ($process.MainWindowHandle -eq 0) { throw "QGram window did not appear" }
+          } finally {
+            if (!$process.HasExited) { Stop-Process -Id $process.Id }
+          }
+
       - name: Package Portable ZIP and Installer EXE
         shell: pwsh
         run: |
@@ -180,22 +206,22 @@ jobs:
           if (Test-Path $d3d) {
             Copy-Item $d3d "dist\modules\x64\d3d\d3dcompiler_47.dll"
           }
-          Compress-Archive -Path "dist\*" -DestinationPath "QGram-Desktop-2.0.1-windows-x64.zip" -Force
+          Compress-Archive -Path "dist\*" -DestinationPath "QGram-Desktop-2.0.2-windows-x64.zip" -Force
 
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) {
             choco install innosetup -y --no-progress
           }
           $distAbs = (Resolve-Path "dist").Path
-          & $iscc "/DReleasePath=$distAbs" "/DMyAppVersion=2.0.1" "packaging\windows-setup.iss"
+          & $iscc "/DReleasePath=$distAbs" "/DMyAppVersion=2.0.2" "packaging\windows-setup.iss"
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with $LASTEXITCODE" }
-          Copy-Item "dist\QGram-Desktop-2.0.1-windows-x64-setup.exe" "QGram-Desktop-2.0.1-windows-x64-setup.exe"
-          Get-ChildItem QGram-Desktop-2.0.1-windows-x64*
+          Copy-Item "dist\QGram-Desktop-2.0.2-windows-x64-setup.exe" "QGram-Desktop-2.0.2-windows-x64-setup.exe"
+          Get-ChildItem QGram-Desktop-2.0.2-windows-x64*
 
       - uses: actions/upload-artifact@v4
         with:
           name: qgram-desktop-windows-x64
           path: |
-            QGram-Desktop-2.0.1-windows-x64.zip
-            QGram-Desktop-2.0.1-windows-x64-setup.exe
+            QGram-Desktop-2.0.2-windows-x64.zip
+            QGram-Desktop-2.0.2-windows-x64-setup.exe
           if-no-files-found: error
