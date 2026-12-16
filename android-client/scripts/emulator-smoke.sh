@@ -24,7 +24,7 @@ trap collect_diagnostics ERR
 APP_ID="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")"
 test -n "$APP_ID"
 echo "QGRAM_ANDROID_APPLICATION_ID=$APP_ID"
-adb install "$APK"
+timeout 240s adb install --no-streaming "$APK"
 adb shell monkey -p "$APP_ID" -c android.intent.category.LAUNCHER 1
 for attempt in $(seq 1 30); do
   if adb shell pidof "$APP_ID" | grep -q '[0-9]'; then
