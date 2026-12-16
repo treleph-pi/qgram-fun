@@ -161,7 +161,9 @@ jobs:
 
       - name: Set QGram application icon
         shell: pwsh
-        run: Copy-Item "assets\qgram-windows.ico" "..\tdesktop\Telegram\Resources\art\icon256.ico" -Force
+        run: |
+          Copy-Item "assets\qgram-windows.ico" "..\tdesktop\Telegram\Resources\art\icon256.ico" -Force
+          Add-Content "..\tdesktop\Telegram\CMakeLists.txt" "`ntarget_link_libraries(Telegram PRIVATE dnsapi)`n"
 
       - name: Configure
         shell: cmd
