@@ -1,0 +1,47 @@
+name: Validate Android APK install
+on:
+  push:
+    branches: [qgram-android-login]
+    paths: ['.github/workflows/android-install-validation.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 49830669680
+          name: qgram-android-debug-0f4c1aa826c62226ba29281d3004548511506790
+          path: downloaded
+      - name: Locate APK
+        run: |
+          mapfile -t apks < <(find downloaded -name app.apk -type f)
+          test "${#apks[@]}" = 1
+          mkdir -p upstream/TMessagesProj_App/build/outputs/apk/afat/debug
+          cp "${apks[0]}" upstream/TMessagesProj_App/build/outputs/apk/afat/debug/app.apk
+      - name: Enable hardware acceleration
+        run: |
+          test -e /dev/kvm
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -w /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 600
+          script: bash android-client/scripts/emulator-smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qgram-android-install-diagnostics
+          path: ${{ runner.temp }}/qgram-android-*
+          if-no-files-found: warn
